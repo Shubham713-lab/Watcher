@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { MEDIA_TYPES, WATCH_STATUSES, WatchItem } from '../models/WatchItem.js';
+import { Section } from '../models/Section.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
@@ -10,10 +11,35 @@ function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function normalizeSeasons(rawSeasons) {
+  if (!Array.isArray(rawSeasons)) {
+    return { error: 'Seasons must be an array' };
+  }
+
+  const bySeason = new Map();
+  for (const entry of rawSeasons) {
+    const season = Number(entry?.season);
+    const episodes = Number(entry?.episodes);
+    if (!Number.isInteger(season) || season < 1) {
+      return { error: 'Each season number must be a whole number >= 1' };
+    }
+    if (!Number.isInteger(episodes) || episodes < 0) {
+      return { error: 'Episode count must be a whole number >= 0' };
+    }
+    bySeason.set(season, episodes);
+  }
+
+  const seasons = Array.from(bySeason.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([season, episodes]) => ({ season, episodes }));
+
+  return { seasons };
+}
+
 /**
  * Extract and normalize allowed WatchItem fields from a request body.
  */
-function sanitizeItemPayload(body, isUpdate = false) {
+async function sanitizeItemPayload(body, userId, isUpdate = false) {
   const payload = {};
 
   if (!isUpdate || body.title !== undefined) {
@@ -27,7 +53,7 @@ function sanitizeItemPayload(body, isUpdate = false) {
   if (!isUpdate || body.type !== undefined) {
     const type = body.type ?? 'movie';
     if (!MEDIA_TYPES.includes(type)) {
-      return { error: 'Type must be movie or series' };
+      return { error: 'Type must be movie, series, or anime' };
     }
     payload.type = type;
   }
@@ -54,6 +80,41 @@ function sanitizeItemPayload(body, isUpdate = false) {
       return { error: 'Current episode must be a whole number >= 0' };
     }
     payload.currentEpisode = episode;
+  }
+
+  if (body.seasons !== undefined) {
+    const result = normalizeSeasons(body.seasons);
+    if (result.error) {
+      return { error: result.error };
+    }
+    payload.seasons = result.seasons;
+  }
+
+  if (body.sectionId !== undefined) {
+    if (body.sectionId === null || body.sectionId === '') {
+      payload.sectionId = null;
+    } else {
+      if (!mongoose.isValidObjectId(body.sectionId)) {
+        return { error: 'Invalid custom section ID' };
+      }
+      const sectionExists = await Section.exists({ _id: body.sectionId, userId });
+      if (!sectionExists) {
+        return { error: 'Custom section not found' };
+      }
+      payload.sectionId = body.sectionId;
+    }
+  }
+
+  if (body.partNumber !== undefined) {
+    if (body.partNumber === null || body.partNumber === '') {
+      payload.partNumber = null;
+    } else {
+      const partNumber = Number(body.partNumber);
+      if (!Number.isInteger(partNumber) || partNumber < 1) {
+        return { error: 'Part number must be a whole number >= 1' };
+      }
+      payload.partNumber = partNumber;
+    }
   }
 
   if (body.rating !== undefined) {
@@ -89,6 +150,9 @@ router.get('/', async (req, res, next) => {
     if (req.query.type && MEDIA_TYPES.includes(req.query.type)) {
       filter.type = req.query.type;
     }
+    if (req.query.sectionId && mongoose.isValidObjectId(req.query.sectionId)) {
+      filter.sectionId = req.query.sectionId;
+    }
     if (typeof req.query.q === 'string' && req.query.q.trim()) {
       const regex = new RegExp(escapeRegex(req.query.q.trim()), 'i');
       filter.$or = [{ title: regex }, { genre: regex }, { notes: regex }];
@@ -103,9 +167,19 @@ router.get('/', async (req, res, next) => {
 
 router.post('/', async (req, res, next) => {
   try {
-    const { payload, error } = sanitizeItemPayload(req.body || {}, false);
+    const { payload, error } = await sanitizeItemPayload(req.body || {}, req.userId, false);
     if (error) {
       return res.status(400).json({ error });
+    }
+
+    const isEpisodic = payload.type === 'series' || payload.type === 'anime';
+    if (isEpisodic && (!payload.seasons || payload.seasons.length === 0)) {
+      payload.seasons = [
+        {
+          season: payload.currentSeason ?? 1,
+          episodes: payload.currentEpisode ?? 1,
+        },
+      ];
     }
 
     const item = await WatchItem.create({
@@ -124,7 +198,7 @@ router.patch('/:id', async (req, res, next) => {
       return res.status(400).json({ error: 'Invalid item ID' });
     }
 
-    const { payload, error } = sanitizeItemPayload(req.body || {}, true);
+    const { payload, error } = await sanitizeItemPayload(req.body || {}, req.userId, true);
     if (error) {
       return res.status(400).json({ error });
     }

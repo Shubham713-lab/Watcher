@@ -426,6 +426,16 @@ textarea {
   color: #93c5fd;
 }
 
+.badge-type.anime {
+  color: #f472b6;
+}
+
+.badge-section {
+  color: #cbd5e1;
+  background: rgba(99, 102, 241, 0.16);
+  border: 1px solid rgba(99, 102, 241, 0.28);
+}
+
 .badge-status.watching {
   color: var(--watching);
   background: rgba(56, 189, 248, 0.12);
@@ -565,11 +575,259 @@ textarea {
 .modal-card {
   width: 100%;
   max-width: 500px;
+  max-height: 92vh;
+  overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 22px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+.modal-card-wide {
+  max-width: 560px;
+}
+
+.sections-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.section-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 12px;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.section-pill.active {
+  background: var(--surface-2);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.section-pill.custom.active {
+  border-color: #a78bfa;
+}
+
+.add-section-btn {
+  border-style: dashed;
+}
+
+.add-section-btn:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.episodic-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.season-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.season-pill {
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.season-pill.active {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.season-total {
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-left: 2px;
+}
+
+.footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.btn-subtle.accent {
+  background: rgba(99, 102, 241, 0.18);
+  border: 1px solid rgba(99, 102, 241, 0.4);
+  color: #c7d2fe;
+}
+
+.btn-subtle.accent:hover {
+  background: rgba(99, 102, 241, 0.3);
+}
+
+.btn-xs {
+  padding: 6px 10px;
+  font-size: 0.82rem;
+}
+
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #a5b4fc;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+}
+
+.seasons-editor {
+  background: rgba(11, 14, 20, 0.55);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.seasons-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.seasons-breakdown span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.season-rows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.season-input-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+
+.season-code {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text) !important;
+}
+
+.season-input-chip input {
+  width: 52px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 0.85rem;
+}
+
+.section-help {
+  margin: 0 0 12px;
+}
+
+.inline-create-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.inline-create-form.compact {
+  margin-bottom: 0;
+}
+
+.inline-create-form input {
+  flex: 1;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 11px;
+  outline: none;
+}
+
+.inline-create-form input:focus {
+  border-color: var(--accent);
+}
+
+.suggestion-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.section-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.section-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.section-list-name {
+  font-weight: 500;
+}
+
+.section-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.section-edit-row input {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 5px 9px;
 }
 
 .modal-header {

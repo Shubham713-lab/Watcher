@@ -1,7 +1,23 @@
 import mongoose from 'mongoose';
 
-export const MEDIA_TYPES = ['movie', 'series'];
+export const MEDIA_TYPES = ['movie', 'series', 'anime'];
 export const WATCH_STATUSES = ['watching', 'watched', 'plan_to_watch'];
+
+const seasonCountSchema = new mongoose.Schema(
+  {
+    season: {
+      type: Number,
+      required: true,
+      min: 1,
+    },
+    episodes: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+  },
+  { _id: false }
+);
 
 const watchItemSchema = new mongoose.Schema(
   {
@@ -9,6 +25,12 @@ const watchItemSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
       required: true,
+      index: true,
+    },
+    sectionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Section',
+      default: null,
       index: true,
     },
     title: {
@@ -39,6 +61,15 @@ const watchItemSchema = new mongoose.Schema(
       type: Number,
       min: 0,
       default: 1,
+    },
+    seasons: {
+      type: [seasonCountSchema],
+      default: [],
+    },
+    partNumber: {
+      type: Number,
+      min: 1,
+      default: null,
     },
     rating: {
       type: Number,

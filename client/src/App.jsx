@@ -1,37 +1,51 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Film, LogOut, Plus, Search } from 'lucide-react';
-import { authApi, getToken, itemsApi, setToken } from './api.js';
+import { Film, Folder, FolderPlus, LogOut, Plus, Search, Sparkles, Tv } from 'lucide-react';
+import { authApi, getToken, itemsApi, sectionsApi, setToken } from './api.js';
 import { AuthForm } from './components/AuthForm.jsx';
 import { ItemCard } from './components/ItemCard.jsx';
 import { ItemModal } from './components/ItemModal.jsx';
+import { SectionModal } from './components/SectionModal.jsx';
 
-const TABS = [
+const STATUS_TABS = [
   { id: 'all', label: 'All' },
   { id: 'watching', label: 'Watching' },
   { id: 'watched', label: 'Watched' },
   { id: 'plan_to_watch', label: 'Plan to Watch' },
 ];
 
+const BUILTIN_SECTIONS = [
+  { id: 'all', label: 'All', Icon: null },
+  { id: 'type:movie', label: 'Movies', Icon: Film },
+  { id: 'type:series', label: 'Series', Icon: Tv },
+  { id: 'type:anime', label: 'Anime', Icon: Sparkles },
+];
+
 export default function App() {
   const [user, setUser] = useState(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [items, setItems] = useState([]);
+  const [sections, setSections] = useState([]);
   const [loadingItems, setLoadingItems] = useState(false);
   const [error, setError] = useState('');
 
+  const [activeSection, setActiveSection] = useState('all');
   const [activeTab, setActiveTab] = useState('watching');
-  const [typeFilter, setTypeFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [sectionModalOpen, setSectionModalOpen] = useState(false);
 
-  const loadItems = useCallback(async () => {
+  const loadLibrary = useCallback(async () => {
     setLoadingItems(true);
     setError('');
     try {
-      const data = await itemsApi.list();
-      setItems(data.items || []);
+      const [itemsData, sectionsData] = await Promise.all([
+        itemsApi.list(),
+        sectionsApi.list(),
+      ]);
+      setItems(itemsData.items || []);
+      setSections(sectionsData.sections || []);
     } catch (err) {
       if (err.status === 401) {
         setToken(null);
@@ -65,16 +79,18 @@ export default function App() {
 
   useEffect(() => {
     if (user) {
-      loadItems();
+      loadLibrary();
     } else {
       setItems([]);
+      setSections([]);
     }
-  }, [user, loadItems]);
+  }, [user, loadLibrary]);
 
   function handleLogout() {
     setToken(null);
     setUser(null);
     setItems([]);
+    setSections([]);
   }
 
   async function handleSaveItem(payload) {
@@ -108,28 +124,106 @@ export default function App() {
     }
   }
 
-  const counts = useMemo(() => {
-    const next = { all: items.length, watching: 0, watched: 0, plan_to_watch: 0 };
+  async function handleCreateSection(name) {
+    const { section } = await sectionsApi.create({ name });
+    setSections((prev) => [...prev, section]);
+    return section;
+  }
+
+  async function handleRenameSection(id, name) {
+    const { section } = await sectionsApi.update(id, { name });
+    setSections((prev) => prev.map((s) => (s._id === section._id ? section : s)));
+  }
+
+  async function handleDeleteSection(id) {
+    await sectionsApi.remove(id);
+    setSections((prev) => prev.filter((s) => s._id !== id));
+    setItems((prev) =>
+      prev.map((it) => (it.sectionId === id ? { ...it, sectionId: null } : it))
+    );
+    if (activeSection === `section:${id}`) {
+      setActiveSection('all');
+    }
+  }
+
+  const sectionNameById = useMemo(() => {
+    const map = new Map();
+    for (const sec of sections) {
+      map.set(sec._id, sec.name);
+    }
+    return map;
+  }, [sections]);
+
+  const sectionCounts = useMemo(() => {
+    const next = {
+      all: items.length,
+      'type:movie': 0,
+      'type:series': 0,
+      'type:anime': 0,
+    };
+    for (const sec of sections) {
+      next[`section:${sec._id}`] = 0;
+    }
     for (const item of items) {
+      if (next[`type:${item.type}`] !== undefined) {
+        next[`type:${item.type}`] += 1;
+      }
+      if (item.sectionId && next[`section:${item.sectionId}`] !== undefined) {
+        next[`section:${item.sectionId}`] += 1;
+      }
+    }
+    return next;
+  }, [items, sections]);
+
+  const sectionItems = useMemo(() => {
+    if (activeSection === 'all') return items;
+    if (activeSection.startsWith('type:')) {
+      const targetType = activeSection.slice(5);
+      return items.filter((item) => item.type === targetType);
+    }
+    if (activeSection.startsWith('section:')) {
+      const targetId = activeSection.slice(8);
+      return items
+        .filter((item) => item.sectionId === targetId)
+        .sort((a, b) => {
+          const ap = a.partNumber ?? Number.MAX_SAFE_INTEGER;
+          const bp = b.partNumber ?? Number.MAX_SAFE_INTEGER;
+          if (ap !== bp) return ap - bp;
+          return new Date(b.updatedAt) - new Date(a.updatedAt);
+        });
+    }
+    return items;
+  }, [items, activeSection]);
+
+  const statusCounts = useMemo(() => {
+    const next = { all: sectionItems.length, watching: 0, watched: 0, plan_to_watch: 0 };
+    for (const item of sectionItems) {
       if (next[item.status] !== undefined) {
         next[item.status] += 1;
       }
     }
     return next;
-  }, [items]);
+  }, [sectionItems]);
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return items.filter((item) => {
+    return sectionItems.filter((item) => {
       if (activeTab !== 'all' && item.status !== activeTab) return false;
-      if (typeFilter !== 'all' && item.type !== typeFilter) return false;
       if (q) {
-        const hay = `${item.title} ${item.genre || ''} ${item.notes || ''}`.toLowerCase();
+        const secName = item.sectionId ? sectionNameById.get(item.sectionId) || '' : '';
+        const hay = `${item.title} ${item.genre || ''} ${secName} ${item.notes || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [items, activeTab, typeFilter, searchQuery]);
+  }, [sectionItems, activeTab, searchQuery, sectionNameById]);
+
+  const defaultModalType = activeSection.startsWith('type:')
+    ? activeSection.slice(5)
+    : 'movie';
+  const defaultModalSectionId = activeSection.startsWith('section:')
+    ? activeSection.slice(8)
+    : '';
 
   if (checkingAuth) {
     return (
@@ -175,46 +269,69 @@ export default function App() {
 
       <main className="main-content">
         <section className="toolbar">
-          <div className="status-tabs" role="tablist">
-            {TABS.map((tab) => (
+          <div className="sections-bar" aria-label="Sections">
+            {BUILTIN_SECTIONS.map(({ id, label, Icon }) => (
               <button
-                key={tab.id}
+                key={id}
                 type="button"
-                className={`tab-btn ${activeTab === tab.id ? 'active' : ''}`}
-                onClick={() => setActiveTab(tab.id)}
+                className={`section-pill ${activeSection === id ? 'active' : ''}`}
+                onClick={() => setActiveSection(id)}
               >
-                <span>{tab.label}</span>
-                <span className="tab-count">{counts[tab.id]}</span>
+                {Icon && <Icon size={14} />}
+                <span>{label}</span>
+                <span className="tab-count">{sectionCounts[id] ?? 0}</span>
               </button>
             ))}
+
+            {sections.map((sec) => {
+              const id = `section:${sec._id}`;
+              return (
+                <button
+                  key={sec._id}
+                  type="button"
+                  className={`section-pill custom ${activeSection === id ? 'active' : ''}`}
+                  onClick={() => setActiveSection(id)}
+                >
+                  <Folder size={14} />
+                  <span>{sec.name}</span>
+                  <span className="tab-count">{sectionCounts[id] ?? 0}</span>
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              className="section-pill add-section-btn"
+              onClick={() => setSectionModalOpen(true)}
+            >
+              <FolderPlus size={14} />
+              <span>{sections.length > 0 ? 'Manage Sections' : 'New Section'}</span>
+            </button>
           </div>
 
           <div className="filters">
+            <div className="status-tabs" role="tablist">
+              {STATUS_TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  className={`tab-btn ${activeTab === tab.id ? 'active' : ''}`}
+                  onClick={() => setActiveTab(tab.id)}
+                >
+                  <span>{tab.label}</span>
+                  <span className="tab-count">{statusCounts[tab.id]}</span>
+                </button>
+              ))}
+            </div>
+
             <div className="search-box">
               <Search size={15} />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search title, genre, or notes..."
+                placeholder="Search title, genre, section, or notes..."
               />
-            </div>
-
-            <div className="type-pills">
-              {[
-                { id: 'all', label: 'All' },
-                { id: 'movie', label: 'Movies' },
-                { id: 'series', label: 'Series' },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={`pill-btn ${typeFilter === opt.id ? 'active' : ''}`}
-                  onClick={() => setTypeFilter(opt.id)}
-                >
-                  {opt.label}
-                </button>
-              ))}
             </div>
           </div>
         </section>
@@ -223,19 +340,19 @@ export default function App() {
 
         {loadingItems ? (
           <div className="empty-state">
-            <p className="muted">Loading your movies &amp; series...</p>
+            <p className="muted">Loading your movies, series &amp; anime...</p>
           </div>
         ) : filteredItems.length === 0 ? (
           <div className="empty-state">
             <p className="empty-title">
-              {items.length === 0 ? 'Your list is empty' : 'No matching titles'}
+              {sectionItems.length === 0 ? 'Nothing in this section yet' : 'No matching titles'}
             </p>
             <p className="muted">
-              {items.length === 0
-                ? 'Add a movie or series you are watching or have watched.'
-                : 'Try switching tabs or clearing your search filter.'}
+              {sectionItems.length === 0
+                ? 'Add a movie, series, or anime to start tracking here.'
+                : 'Try switching status tabs or clearing your search filter.'}
             </p>
-            {items.length === 0 && (
+            {sectionItems.length === 0 && (
               <button
                 type="button"
                 className="btn btn-primary"
@@ -244,7 +361,7 @@ export default function App() {
                   setModalOpen(true);
                 }}
               >
-                <Plus size={16} /> Add First Title
+                <Plus size={16} /> Add Title
               </button>
             )}
           </div>
@@ -254,6 +371,7 @@ export default function App() {
               <ItemCard
                 key={item._id}
                 item={item}
+                sectionName={item.sectionId ? sectionNameById.get(item.sectionId) : ''}
                 onEdit={(it) => {
                   setEditingItem(it);
                   setModalOpen(true);
@@ -269,12 +387,26 @@ export default function App() {
       {modalOpen && (
         <ItemModal
           item={editingItem}
+          sections={sections}
+          defaultType={defaultModalType}
+          defaultSectionId={defaultModalSectionId}
           defaultStatus={activeTab}
           onClose={() => {
             setModalOpen(false);
             setEditingItem(null);
           }}
           onSave={handleSaveItem}
+          onQuickCreateSection={handleCreateSection}
+        />
+      )}
+
+      {sectionModalOpen && (
+        <SectionModal
+          sections={sections}
+          onClose={() => setSectionModalOpen(false)}
+          onCreate={handleCreateSection}
+          onRename={handleRenameSection}
+          onDelete={handleDeleteSection}
         />
       )}
     </div>

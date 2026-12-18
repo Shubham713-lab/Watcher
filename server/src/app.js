@@ -3,6 +3,7 @@ import cors from 'cors';
 import { connectDB } from './config/db.js';
 import authRoutes from './routes/auth.js';
 import itemRoutes from './routes/items.js';
+import sectionRoutes from './routes/sections.js';
 
 /**
  * Build the Express application so it can run both standalone and inside Netlify Functions.
@@ -31,6 +32,7 @@ export function createApp() {
 
   apiRouter.use('/auth', authRoutes);
   apiRouter.use('/items', itemRoutes);
+  apiRouter.use('/sections', sectionRoutes);
 
   app.use('/api', apiRouter);
   app.use('/.netlify/functions/api', apiRouter);

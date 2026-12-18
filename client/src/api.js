@@ -54,3 +54,13 @@ export const itemsApi = {
   remove: (id) =>
     request(`/api/items/${id}`, { method: 'DELETE' }),
 };
+
+export const sectionsApi = {
+  list: () => request('/api/sections'),
+  create: (payload) =>
+    request('/api/sections', { method: 'POST', body: JSON.stringify(payload) }),
+  update: (id, payload) =>
+    request(`/api/sections/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  remove: (id) =>
+    request(`/api/sections/${id}`, { method: 'DELETE' }),
+};
