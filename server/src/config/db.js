@@ -18,7 +18,7 @@ export async function connectDB() {
 
     const dbName = process.env.MONGODB_DB || 'watcher';
     cachedPromise = mongoose
-      .connect(uri, { dbName })
+      .connect(uri, { dbName, serverSelectionTimeoutMS: 5000 })
       .then((conn) => {
         console.log(`Connected to MongoDB (db: ${dbName})`);
         return conn;

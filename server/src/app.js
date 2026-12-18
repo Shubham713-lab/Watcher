@@ -40,6 +40,11 @@ export function createApp() {
     if (err.name === 'ValidationError') {
       return res.status(400).json({ error: err.message });
     }
+    if (err.name === 'MongooseServerSelectionError') {
+      return res.status(503).json({
+        error: 'Database unreachable. Ensure MongoDB Atlas Network Access allows 0.0.0.0/0.',
+      });
+    }
     return res.status(500).json({ error: 'Internal server error' });
   });
 
