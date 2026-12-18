@@ -1,15 +1,34 @@
 import mongoose from 'mongoose';
 
+let cachedPromise = null;
+
 /**
- * Connect to MongoDB using the configured connection string and database name.
+ * Connect to MongoDB, reusing any existing or in-flight connection across serverless invocations.
  */
 export async function connectDB() {
-  const uri = process.env.MONGODB_URI;
-  if (!uri) {
-    throw new Error('MONGODB_URI is not set in environment variables');
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
   }
 
-  const dbName = process.env.MONGODB_DB || 'watcher';
-  await mongoose.connect(uri, { dbName });
-  console.log(`Connected to MongoDB (db: ${dbName})`);
+  if (!cachedPromise) {
+    const uri = process.env.MONGODB_URI;
+    if (!uri) {
+      throw new Error('MONGODB_URI is not set in environment variables');
+    }
+
+    const dbName = process.env.MONGODB_DB || 'watcher';
+    cachedPromise = mongoose
+      .connect(uri, { dbName })
+      .then((conn) => {
+        console.log(`Connected to MongoDB (db: ${dbName})`);
+        return conn;
+      })
+      .catch((err) => {
+        cachedPromise = null;
+        throw err;
+      });
+  }
+
+  await cachedPromise;
+  return mongoose.connection;
 }
